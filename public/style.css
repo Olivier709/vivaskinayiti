@@ -1,6 +1,6 @@
 @font-face{font-family:Montserrat;src:url(/assets/m500.woff2);font-weight:500;font-display:swap}
 @font-face{font-family:Montserrat;src:url(/assets/m700.woff2);font-weight:700;font-display:swap}
-[data-theme=light]{color-scheme:light;--bg:#fbf8f1;--ink:#20190e;--body:#544c40;--panel:#f1ebde;--field:#fff;--gold:#825407;--line:#998865}
+:root[data-theme=light]{color-scheme:light;--bg:#fbf8f1;--ink:#20190e;--body:#544c40;--panel:#f1ebde;--field:#fff;--gold:#825407;--line:#998865}
 *{box-sizing:border-box}
 :root{color-scheme:dark;--gold:#ffda71;--bg:#000;--ink:#fffdf7;--body:#d3cfc6;--panel:#151411;--field:#22211f;--line:#474339;--radius:clamp(18px,2vw,34px);--shine:linear-gradient(108deg,#edb53a,#ffe381 41%,#fff2b2 51%,#ffd362 70%,#eeb337);--gutter:max(6vw,(100vw - 1460px)/2);scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.65 Montserrat,sans-serif}
