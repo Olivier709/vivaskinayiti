@@ -1,0 +1,1 @@
+{"name":"vivaskin-ayiti","private":true,"version":"1.0.0","engines":{"node":"22.x"},"scripts":{"build":"node build.js","test":"node --test tests/*.test.js"}}
