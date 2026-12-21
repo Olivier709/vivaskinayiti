@@ -39,7 +39,10 @@ module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  const {enabled,test,base}=cfg()
  const fail=n=>res.status(n).json({error:'indisponible'})
- if(req.method==='GET')return res.json({enabled,test})
+ if(req.method==='GET'){
+ const host=req.headers.host
+ return res.json({enabled:enabled&&(!host||'https://'+host===env.SITE_URL),test})
+ }
  if(req.method!=='POST')return fail(405)
  if(!enabled)return fail(503)
  if(req.headers.origin!==env.SITE_URL)return fail(403)

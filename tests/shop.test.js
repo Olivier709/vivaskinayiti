@@ -10,6 +10,8 @@ test('Checkout and verification with local mocks',async t=>{
  Object.assign(process.env,{MONCASH_MODE:'off',SITE_URL:headers.origin,MONCASH_CLIENT_ID:'fixture',MONCASH_CLIENT_SECRET:'fixture',UPSTASH_REDIS_REST_URL:'https://fixture.upstash.io',UPSTASH_REDIS_REST_TOKEN:'fixture'})
  assert.equal((await call({},headers,'GET')).data.enabled,false)
  process.env.MONCASH_MODE='sandbox'
+ assert.equal((await call({},{host:"example.com"},"GET")).data.enabled,true)
+ assert.equal((await call({},{host:"other.example.com"},"GET")).data.enabled,false)
  let stored,ref,amount,cost=1,paid=false
  t.mock.method(globalThis,'fetch',async(url,opt)=>{
  let json

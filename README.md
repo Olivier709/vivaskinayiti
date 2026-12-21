@@ -30,7 +30,7 @@ Choisir Other, Node.js 22, commande node build.js et sortie public. Le dossier a
 
 ## 3. Activer MonCash
 
-Aucune clé réelle n’est livrée. Le panier et les demandes Instagram fonctionnent sans clé. La saisie des coordonnées et le bouton MonCash apparaissent quand les paramètres sont présents, ce qui ne prouve pas encore leur validité.
+Aucune clé réelle n’est livrée. Le panier et les demandes Instagram fonctionnent sans clé. Le bouton MonCash ouvre le formulaire de paiement sur le domaine configuré quand les paramètres sont présents, ce qui ne prouve pas encore leur validité.
 
 1. Prévoir un domaine de test HTTPS stable, un compte marchand MonCash de test et une base Redis Upstash dédiée. Utiliser des ressources et identifiants distincts pour la production. Vérifier les coûts et les droits d’accès.
 2. Dans les variables d’environnement du projet Vercel, définir les six noms de .env.example. SITE_URL doit être l’origine exacte (https et nom de domaine, aucun chemin ni barre finale). MONCASH_MODE=sandbox. Prendre MONCASH_CLIENT_ID et MONCASH_CLIENT_SECRET dans le portail marchand. Copier l’URL REST HTTPS de la base et son jeton REST d’écriture dans UPSTASH_REDIS_REST_URL et UPSTASH_REDIS_REST_TOKEN. Jamais dans public, les captures ou les fichiers envoyés au client. Redéployer.

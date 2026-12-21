@@ -10,12 +10,33 @@ all('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 all('dialog').forEach(d=>d.onclick=e=>{if(e.target===d&&e.clientX<d.getBoundingClientRect().left)d.close()})
 all('[data-img]').forEach((b,i)=>b.onclick=()=>{
  all('[data-img]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)))
+ $('#view').textContent=(i+1)+' sur '+all('[data-img]').length
  $('#zoom img').src='/assets/'+b.dataset.img+'-1600.jpg'
  $('#zoom img').alt=$('h1').textContent+' Ausreson, vue '+(i+1)
 })
 if($('#zoom'))$('#zoom').onclick=()=>{$('#light img').src=$('#zoom img').src;$('#light').showModal()}
+const zoom=$('#zoom')
+if(zoom){
+ let touch
+ zoom.addEventListener('touchstart',e=>{touch=e.touches[0]},{passive:true})
+ zoom.addEventListener('touchend',e=>{
+  if(!touch)return
+  const dx=e.changedTouches[0].clientX-touch.clientX
+  if(Math.abs(dx)<48||Math.abs(dx)<Math.abs(e.changedTouches[0].clientY-touch.clientY))return
+  if(e.cancelable)e.preventDefault()
+  const views=[...all('[data-img]')]
+  const at=views.findIndex(v=>v.getAttribute('aria-pressed')==='true')
+  views[(at+(dx<0?1:-1)+views.length)%views.length].click()
+ })
+}
 let quantity=1
-all('[data-q]').forEach(b=>b.onclick=()=>{$('#quantity').value=quantity=Math.max(1,Math.min(20,quantity+Number(b.dataset.q)))})
+function updateQuantity(){
+ $('#quantity').value=quantity
+ $('#unit').textContent=quantity===1?'1 flacon':quantity+' flacons'
+ $('#subtotal').textContent=money(quantity*Number(add.dataset.price))
+ all('[data-q]').forEach(b=>b.disabled=quantity+Number(b.dataset.q)<1||quantity+Number(b.dataset.q)>20)
+}
+all('[data-q]').forEach(b=>b.onclick=()=>{quantity=Math.max(1,Math.min(20,quantity+Number(b.dataset.q)));updateQuantity()})
 let catalog,cart={},pending=false,ready=false
 const params=new URLSearchParams(location.search)
 const valid=n=>Number.isInteger(n)&&n>0&&n<=20
@@ -23,9 +44,24 @@ function sync(){
  try{localStorage.setItem('vs-cart',JSON.stringify(cart))}catch{}
  $('#count').textContent=Object.values(cart).reduce((a,b)=>a+b,0)
 }
+const direct=$('#direct'),fallback=$('.fallback')
+function resetPayment(){
+ pay.hidden=true
+ direct.hidden=!ready
+ direct.setAttribute('aria-expanded','false')
+ pay.querySelector('[type=checkbox]').checked=false
+}
+direct.onclick=()=>{
+ if(!ready||pending)return
+ direct.hidden=true
+ direct.setAttribute('aria-expanded','true')
+ pay.hidden=false
+ pay.elements.name.focus()
+}
 function render(){
+ if(!pending)resetPayment()
  const entries=Object.entries(cart)
- $('#lines').innerHTML=entries.map(([k,q])=>`<div class="line"><img src="/assets/${catalog[k].images[1]}-190.jpg" alt=""><div><b>${catalog[k].name}</b><br>${money(q*catalog[k].price)}<div class="qty"><button aria-label="Diminuer ${catalog[k].name}" data-key="${k}" data-change="-1">Moins</button><output>${q}</output><button aria-label="Augmenter ${catalog[k].name}" data-key="${k}" data-change="1">Plus</button></div></div><button data-key="${k}" data-change="-20">Retirer</button></div>`).join('')||'<p>Votre panier est vide</p><a href="/#collection" class="btn black">Voir les produits</a>'
+ $('#lines').innerHTML=entries.map(([k,q])=>`<div class="line"><img src="/assets/${catalog[k].images[0]}-190.jpg" alt=""><div><b>${catalog[k].name}</b><br>${money(q*catalog[k].price)}<div class="qty"><button aria-label="Diminuer ${catalog[k].name}" data-key="${k}" data-change="-1">Moins</button><output>${q}</output><button aria-label="Augmenter ${catalog[k].name}" data-key="${k}" data-change="1">Plus</button></div></div><button data-key="${k}" data-change="-20">Retirer</button></div>`).join('')||'<p>Votre panier est vide</p><a href="/#collection" class="btn black">Voir les produits</a>'
  $('#checkout').hidden=!entries.length
  $('#sum').textContent=money(entries.reduce((a,[k,q])=>a+q*catalog[k].price,0))
  sync()
@@ -42,10 +78,11 @@ function openBag(){
  toggle(false)
  if(!catalog){$('#checkout').hidden=true;$('#lines').textContent='Catalogue en cours de chargement\nRéessayez dans un instant'}
  else render()
- if(!bag.open)bag.showModal()
+ if(!bag.open){bag.showModal();bag.scrollTop=0}
 }
 $('#basket').onclick=openBag
 const add=$('[data-add]')
+if(add)updateQuantity()
 if(add)add.onclick=()=>{
  if(!catalog||pending)return openBag()
  const k=add.dataset.add
@@ -107,13 +144,19 @@ async function start(){
  catalog=await (await fetch('/catalog.json')).json()
  try{const saved=JSON.parse(localStorage.getItem('vs-cart'));for(const k of Object.keys(catalog))if(valid(saved?.[k]))cart[k]=saved[k]}catch{}
  render();initContact();receipt()
- statusBox.textContent='Pour régler avec MonCash confirmez votre commande auprès de VivaSkin'
+ statusBox.textContent='Vérification de la disponibilité de MonCash'
  try{
  const config=await (await fetch('/api/moncash')).json()
- if(!config.enabled)return
- ready=true;pay.hidden=false
+ if(config.enabled!==true)throw Error('disabled')
+ ready=true;direct.hidden=false
+ fallback.classList.add('outline')
+ fallback.textContent='Vérifier la livraison'
+ const method=$('[data-method]')
+ if(method)method.textContent=config.test?'MonCash en mode test':'Paiement par MonCash dans le panier'
  statusBox.textContent=config.test?'Mode test MonCash  Aucun paiement réel':''
- if(config.test)$('#paybtn').textContent='Tester MonCash'
- }catch{}
+ if(config.test)direct.textContent='Tester MonCash'
+ }catch{
+ statusBox.textContent='Paiement en ligne par MonCash indisponible\nPréparez votre commande pour la transmettre sur Instagram'
+ }
 }
 start().catch(()=>{$('#lines').textContent='Catalogue indisponible\nContactez VivaSkin'})
