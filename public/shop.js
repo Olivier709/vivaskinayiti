@@ -4,36 +4,59 @@ const money=n=>new Intl.NumberFormat('fr-FR').format(n)+' G'
 const menu=$('#menu'),bag=$('#bag'),pay=$('#pay'),statusBox=$('#status')
 function toggle(on){$('#navigation').classList.toggle('open',on);menu.setAttribute('aria-expanded',String(on))}
 menu.onclick=()=>toggle(menu.getAttribute('aria-expanded')!=='true')
-document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){toggle(false);menu.focus()}
+})
+document.addEventListener('click',e=>{if(!e.target.closest('header'))toggle(false)})
 
 all('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 all('dialog').forEach(d=>d.onclick=e=>{if(e.target===d&&e.clientX<d.getBoundingClientRect().left)d.close()})
-all('[data-img]').forEach((b,i)=>b.onclick=()=>{
- all('[data-img]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)))
- $('#view').textContent=(i+1)+' sur '+all('[data-img]').length
- $('#zoom img').src='/assets/'+b.dataset.img+'-1600.jpg'
- $('#zoom img').alt=$('h1').textContent+' Ausreson, vue '+(i+1)
-})
-if($('#zoom'))$('#zoom').onclick=()=>{$('#light img').src=$('#zoom img').src;$('#light').showModal()}
 const zoom=$('#zoom')
 if(zoom){
- let touch
- zoom.addEventListener('touchstart',e=>{touch=e.touches[0]},{passive:true})
- zoom.addEventListener('touchend',e=>{
-  if(!touch)return
-  const dx=e.changedTouches[0].clientX-touch.clientX
-  if(Math.abs(dx)<48||Math.abs(dx)<Math.abs(e.changedTouches[0].clientY-touch.clientY))return
-  if(e.cancelable)e.preventDefault()
-  const views=[...all('[data-img]')]
-  const at=views.findIndex(v=>v.getAttribute('aria-pressed')==='true')
-  views[(at+(dx<0?1:-1)+views.length)%views.length].click()
- })
+ const light=$('#light'),views=[...all('[data-img]')]
+ let current=0
+ function selectPhoto(index){
+  current=(index+views.length)%views.length
+  const photo=views[current]
+  views.forEach(el=>el.setAttribute('aria-pressed',String(el===photo)))
+  $('#position').textContent=$('#view').textContent=(current+1)+' sur '+views.length
+  const img=$('#zoom img')
+  img.src='/assets/'+photo.dataset.img+'-1600.jpg'
+  img.alt=$('h1').textContent+' Ausreson vue '+(current+1)
+  if(light.open){
+   $('#light img').src=img.src
+   $('#light img').alt=img.alt
+  }
+ }
+ views.forEach((b,i)=>b.onclick=()=>selectPhoto(i))
+ zoom.onclick=()=>{light.showModal();selectPhoto(current)}
+ all('[data-step]').forEach(b=>b.onclick=()=>selectPhoto(current+Number(b.dataset.step)))
+ for(const area of [light,$('.gallery')]){
+  area.addEventListener('keydown',e=>{
+   if(!['ArrowRight','ArrowLeft'].includes(e.key))return
+   e.preventDefault()
+   selectPhoto(current+(e.key==='ArrowRight'?1:-1))
+   if(views.includes(e.target))views[current].focus()
+  })
+ }
+ for(const surface of [zoom,$('#light img')]){
+  let touch
+  surface.addEventListener('touchstart',e=>{touch=e.touches.length===1?e.touches[0]:null},{passive:true})
+  surface.addEventListener('touchend',e=>{
+   if(!touch)return
+   const dx=e.changedTouches[0].clientX-touch.clientX
+   if(Math.abs(dx)<48||Math.abs(dx)<Math.abs(e.changedTouches[0].clientY-touch.clientY))return
+   if(e.cancelable)e.preventDefault()
+   selectPhoto(current+(dx<0?1:-1))
+  })
+ }
 }
 let quantity=1
 function updateQuantity(){
  $('#quantity').value=quantity
  $('#unit').textContent=quantity===1?'1 flacon':quantity+' flacons'
  $('#subtotal').textContent=money(quantity*Number(add.dataset.price))
+ $('#quickPrice').textContent=$('#unit').textContent+'  '+$('#subtotal').textContent
  all('[data-q]').forEach(b=>b.disabled=quantity+Number(b.dataset.q)<1||quantity+Number(b.dataset.q)>20)
 }
 all('[data-q]').forEach(b=>b.onclick=()=>{quantity=Math.max(1,Math.min(20,quantity+Number(b.dataset.q)));updateQuantity()})
@@ -60,6 +83,9 @@ direct.onclick=()=>{
 }
 function render(){
  if(!pending)resetPayment()
+ $('#limit').textContent=''
+ $('#copyResult').textContent=''
+ $('#orderText').hidden=true
  const entries=Object.entries(cart)
  $('#lines').innerHTML=entries.map(([k,q])=>`<div class="line"><img src="/assets/${catalog[k].images[0]}-190.jpg" alt=""><div><b>${catalog[k].name}</b><br>${money(q*catalog[k].price)}<div class="qty"><button aria-label="Diminuer ${catalog[k].name}" data-key="${k}" data-change="-1">Moins</button><output>${q}</output><button aria-label="Augmenter ${catalog[k].name}" data-key="${k}" data-change="1">Plus</button></div></div><button data-key="${k}" data-change="-20">Retirer</button></div>`).join('')||'<p>Votre panier est vide</p><a href="/#collection" class="btn black">Voir les produits</a>'
  $('#checkout').hidden=!entries.length
@@ -82,14 +108,39 @@ function openBag(){
 }
 $('#basket').onclick=openBag
 const add=$('[data-add]')
-if(add)updateQuantity()
+if(add){
+ updateQuantity()
+ $('#quickAdd').onclick=()=>add.click()
+ const quick=$('.quick')
+ function updateQuick(){
+  quick.hidden=add.getBoundingClientRect().bottom>0||$('.related').getBoundingClientRect().top<innerHeight*0.65
+ }
+ window.addEventListener('scroll',updateQuick,{passive:true})
+ window.addEventListener('resize',updateQuick)
+ updateQuick()
+}
 if(add)add.onclick=()=>{
  if(!catalog||pending)return openBag()
  const k=add.dataset.add
  const total=(cart[k]||0)+quantity
  cart[k]=Math.min(20,total)
  openBag()
- if(total>20)statusBox.textContent='Maximum 20 par produit\nContactez VivaSkin pour une commande en gros'
+ if(total>20)$('#limit').textContent='Maximum 20 par produit\nContactez VivaSkin pour une commande en gros'
+}
+function orderSummary(){
+ const lines=Object.entries(cart).map(([k,q])=>q+' '+catalog[k].name+'  '+money(q*catalog[k].price))
+ return ['Bonjour VivaSkin Ayiti','Je souhaite commander',...lines,'Total hors livraison  '+$('#sum').textContent,'Merci de confirmer la disponibilité et les frais de livraison'].join('\n')
+}
+$('#copyOrder').onclick=async()=>{
+ const text=orderSummary(),manual=$('#orderText')
+ try{
+  await navigator.clipboard.writeText(text)
+  manual.hidden=true
+  $('#copyResult').textContent='Commande copiée  Collez le texte dans un message privé et ajoutez votre commune'
+ }catch{
+  manual.hidden=false;manual.value=text;manual.select()
+  $('#copyResult').textContent='Copiez le texte et ajoutez votre commune dans votre message privé'
+ }
 }
 const form=$('#contact')
 function initContact(){
@@ -156,7 +207,10 @@ async function start(){
  statusBox.textContent=config.test?'Mode test MonCash  Aucun paiement réel':''
  if(config.test)direct.textContent='Tester MonCash'
  }catch{
- statusBox.textContent='Paiement en ligne par MonCash indisponible\nPréparez votre commande pour la transmettre sur Instagram'
+ $('#orderCopy').hidden=false
+ const method=$('[data-method]')
+ if(method)method.textContent='Commande par message Instagram et livraison à convenir'
+ statusBox.textContent='Copiez votre commande puis envoyez le texte à VivaSkin en message privé sur Instagram'
  }
 }
 start().catch(()=>{$('#lines').textContent='Catalogue indisponible\nContactez VivaSkin'})
